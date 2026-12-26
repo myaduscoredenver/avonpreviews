@@ -32,6 +32,10 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
     #avon-property-preview .switch button{border:0;background:transparent;color:var(--muted);padding:7px 10px;border-radius:6px;display:flex;align-items:center;gap:6px;font-weight:550;}
     #avon-property-preview .switch button[aria-pressed=true]{color:#fff;background:var(--navy);}
     #avon-property-preview select,#avon-property-preview .saved-filter{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 10px;max-width:100%;}
+    #avon-property-preview .export-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 13px;}
+    #avon-property-preview .export-tools button{padding:8px 11px;background:var(--surface);color:var(--accent);font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:8px;cursor:pointer;}
+    #avon-property-preview .export-tools button:first-child{background:var(--navy);color:#fff;}
+    #avon-property-preview .export-status{font-size:11px;color:var(--muted);}
     #avon-property-preview .saved-filter[aria-pressed=true]{border-color:var(--accent);color:var(--accent);}
     #avon-property-preview .result-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
     #avon-property-preview .result-heading strong{font-weight:600;font-size:14px;} #avon-property-preview .result-heading span{font-size:12px;color:var(--muted);}
@@ -109,6 +113,11 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       <div class="toolbar-left"><div class="switch" aria-label="View mode"><button type="button" data-view="cards" aria-pressed="true" class="cursor-interaction">Properties</button><button type="button" data-view="table" aria-pressed="false" class="cursor-interaction">Compare</button><button type="button" data-view="map" aria-pressed="false" class="cursor-interaction">Map</button></div><button class="saved-filter cursor-interaction" aria-pressed="false" type="button">♡ Saved (0)</button></div>
       <div class="toolbar-right"><select aria-label="Condo complex" id="avon-complex"><option value="all">All complexes</option><option value="Sunridge Condos 2">Sunridge Condos 2</option><option value="Liftview / Sunridge 1">Liftview / Sunridge 1</option><option value="Lakeview at Benchmark">Lakeview at Benchmark</option><option value="The Seasons at Avon">The Seasons at Avon</option><option value="Avon Center">Avon Center</option></select><select aria-label="Sort properties" id="avon-sort"><option value="price">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="sqft">Size: largest first</option><option value="hoa">HOA: low to high</option><option value="psf">Price per sq ft</option><option value="ski">Closest ski access</option></select></div>
     </div>
+    <div class="export-tools" aria-label="Export notes">
+      <button type="button" data-export="json" class="cursor-interaction">↓ Backup notes (JSON)</button>
+      <button type="button" data-export="csv" class="cursor-interaction">↓ Export notes to Excel (CSV)</button>
+      <span class="export-status" id="avon-export-status" aria-live="polite">Exports include all 11 properties and your saved notes on this device.</span>
+    </div>
     <div class="result-heading"><strong aria-live="polite" id="avon-count">11 available listings</strong><span>Listing data as of Dec 26, 2026</span></div>
     <section class="workspace" id="avon-notes-panel" hidden aria-labelledby="avon-note-title">
       <div class="workspace-head"><div><p>Property notes & rental details</p><h2 id="avon-note-title"></h2></div><button type="button" data-close-editor class="cursor-interaction" aria-label="Close property notes">Close</button></div>
@@ -164,6 +173,40 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       function persist(){
         try {localStorage.setItem(storeKey,JSON.stringify({favorites:[...favorites],notes}));return true;}
         catch(e){return false;}
+      }
+      function exportRows(){
+        return properties.map(p=>({
+          id:p.id,address:p.address,complex:p.complex,mls:p.mls,price:p.price,beds:p.beds,baths:p.baths,sqft:p.sqft,hoaMonthly:p.hoa,yearBuilt:p.built,zillow:p.url,
+          favorite:favorites.has(p.id),rented:notes[p.id].rented,monthlyRent:notes[p.id].rent,shortTermRentals:notes[p.id].str,buyerNotes:notes[p.id].buyer,agentNotes:notes[p.id].agent
+        }));
+      }
+      function csvCell(value){
+        let str=String(value??'');
+        // Neutralize spreadsheet formulas while preserving the exact text in JSON.
+        if(/^[\s\u0000-\u001f]*[=+@-]/.test(str)||/^[\t\r\n]/.test(str))str="'"+str;
+        return '"'+str.replaceAll('"','""')+'"';
+      }
+      function createExport(format){
+        const rows=exportRows(), timestamp=new Date(), stamp=timestamp.toISOString().replace(/[:.]/g,'-');
+        if(format==='json')return {
+          name:'avon-notes-backup-'+stamp+'.json',type:'application/json;charset=utf-8',
+          data:JSON.stringify({format:'avonpreviews-notes',version:1,exportedAt:timestamp.toISOString(),storageKey:storeKey,favorites:[...favorites],notes,properties:rows},null,2)
+        };
+        const head=['Property ID','Address','Condo complex','MLS','List price ($)','Beds','Baths','Sq. ft.','HOA per month ($)','Year built','Zillow','Favorite','Currently rented?','Monthly rent ($)','Short-term rentals allowed?','Buyer notes','Agent conversation notes'];
+        const values=rows.map(r=>[r.id,r.address,r.complex,r.mls,r.price,r.beds,r.baths,r.sqft,r.hoaMonthly,r.yearBuilt,r.zillow,r.favorite?'Yes':'No',r.rented,r.monthlyRent,r.shortTermRentals,r.buyerNotes,r.agentNotes]);
+        return {name:'avon-notes-'+stamp+'.csv',type:'text/csv;charset=utf-8',data:'\uFEFF'+[head,...values].map(row=>row.map(csvCell).join(',')).join('\r\n')};
+      }
+      function downloadExport(format){
+        const status=root.querySelector('#avon-export-status');
+        let url=null,link=null;
+        try{
+          const file=createExport(format),blob=new Blob([file.data],{type:file.type});
+          url=URL.createObjectURL(blob);link=document.createElement('a');link.href=url;link.download=file.name;
+          document.body.appendChild(link);link.click();
+          const recorded=exportRows().filter(r=>r.favorite||r.buyerNotes||r.agentNotes||r.rented||r.monthlyRent!==''||r.shortTermRentals).length;
+          status.textContent='Download requested for all 11 properties ('+recorded+' with saved information). Check your Downloads folder.';
+        }catch(e){status.textContent='Export failed. Your notes have not been changed; please try again.';}
+        finally{link?.remove();if(url)setTimeout(()=>URL.revokeObjectURL(url),30000);}
       }
       const money=n=>'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:0});
       const byId=id=>properties.find(p=>p.id===id);
@@ -274,7 +317,8 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       });
       root.addEventListener('click',e=>{
         let btn=e.target.closest('button');if(!btn||!root.contains(btn))return;let d=btn.dataset;
-        if(d.view){view=d.view;showAll=true;syncView();render();}
+        if(d.export){downloadExport(d.export);}
+        else if(d.view){view=d.view;showAll=true;syncView();render();}
         else if(d.mapListing)selectMap(d.mapListing);
         else if(btn===save){savedOnly=!savedOnly;render();}
         else if(d.favorite){if(favorites.has(d.favorite))favorites.delete(d.favorite);else favorites.add(d.favorite);persist();render();root.querySelector(`[data-favorite="${d.favorite}"]`)?.focus();}
