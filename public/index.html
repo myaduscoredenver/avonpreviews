@@ -318,7 +318,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         for(const id of knownIds)for(const field of cloudFields){const key=keyOf(id,field),p=cloudPending.get(key),r=cloudRows.get(key);if(!p)writeField(id,field,r?.value??blank(field));
           else if(!cloudBusy&&p.expected!==(r?.revision??0)){if(p.value===(r?.value??blank(field))){cloudPending.delete(key);cloudConflicts.delete(key);writeField(id,field,p.value);}else cloudConflicts.add(key);}
         }
-        if(activeEditor)noteFields.forEach(f=>{if(document.activeElement!==f)f.value=notes[activeEditor][f.dataset.noteField];});
+        if(activeEditor)noteFields.forEach(f=>{const key=keyOf(activeEditor,f.dataset.noteField);if(!cloudPending.has(key)&&f.value!==notes[activeEditor][f.dataset.noteField])f.value=notes[activeEditor][f.dataset.noteField];});
         render();
       }
       async function activateCloud(){
@@ -347,7 +347,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       async function syncCloud(){
         if(!cloudActive||cloudBusy||cloudConflicts.size)return;
         if(!cloudPending.size){await refreshCloud();return;}
-        cloudBusy=true;const batch=[...cloudPending.values()].map(p=>({...p}));let retry=false;
+        cloudBusy=true;const batch=[...cloudPending.values()].slice(0,12).map(p=>({...p}));let retry=false;
         try{
           const response=await cloudRequest('state','PATCH',{changes:batch}),sent=new Map(batch.map(p=>[keyOf(p.id,p.field),p]));
           for(const a of response.applied){const key=keyOf(a.id,a.field),pending=cloudPending.get(key);if(!pending)continue;
