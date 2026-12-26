@@ -7,8 +7,8 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="description" content="Avon condo options for a scheduled property tour.">
 <title>Avon Property Previews | December 2026</title>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
 <style>
 html{color-scheme:light dark;background:light-dark(#ecefeb,#11171c);}
 body{margin:0;padding:22px 18px;min-height:100vh;}
@@ -32,6 +32,13 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
     #avon-property-preview .switch button{border:0;background:transparent;color:var(--muted);padding:7px 10px;border-radius:6px;display:flex;align-items:center;gap:6px;font-weight:550;}
     #avon-property-preview .switch button[aria-pressed=true]{color:#fff;background:var(--navy);}
     #avon-property-preview select,#avon-property-preview .saved-filter{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 10px;max-width:100%;}
+    #avon-property-preview .cloud-panel{margin:0 0 14px;padding:12px;border:1px solid var(--line);background:var(--surface);border-radius:9px;}
+    #avon-property-preview .cloud-panel strong{font-size:13px;}
+    #avon-property-preview .cloud-panel p{margin:4px 0 6px;font-size:12px;color:var(--muted);}
+    #avon-property-preview .cloud-actions,#avon-property-preview .cloud-panel form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+    #avon-property-preview .cloud-panel input{min-width:140px;flex:1;max-width:260px;padding:9px;background:var(--paper);border:1px solid var(--line);border-radius:6px;color:var(--ink);}
+    #avon-property-preview .cloud-panel button{padding:8px 11px;border:1px solid var(--line);color:var(--accent);background:var(--surface);border-radius:7px;font-size:12px;font-weight:600;cursor:pointer;}
+    #avon-property-preview .cloud-panel button[type=submit]{background:var(--navy);color:white;}
     #avon-property-preview .export-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 13px;}
     #avon-property-preview .export-tools button{padding:8px 11px;background:var(--surface);color:var(--accent);font-size:12px;font-weight:600;border:1px solid var(--line);border-radius:8px;cursor:pointer;}
     #avon-property-preview .export-tools button:first-child{background:var(--navy);color:#fff;}
@@ -125,6 +132,17 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       <div class="toolbar-left"><div class="switch" aria-label="View mode"><button type="button" data-view="cards" aria-pressed="true" class="cursor-interaction">Properties</button><button type="button" data-view="table" aria-pressed="false" class="cursor-interaction">Compare</button><button type="button" data-view="map" aria-pressed="false" class="cursor-interaction">Map</button></div><button class="saved-filter cursor-interaction" aria-pressed="false" type="button">♡ Saved (0)</button></div>
       <div class="toolbar-right"><select aria-label="Condo complex" id="avon-complex"><option value="all">All complexes</option><option value="Sunridge Condos 2">Sunridge Condos 2</option><option value="Liftview / Sunridge 1">Liftview / Sunridge 1</option><option value="Lakeview at Benchmark">Lakeview at Benchmark</option><option value="The Seasons at Avon">The Seasons at Avon</option><option value="Avon Center">Avon Center</option></select><select aria-label="Sort properties" id="avon-sort"><option value="price">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="sqft">Size: largest first</option><option value="hoa">HOA: low to high</option><option value="psf">Price per sq ft</option><option value="ski">Closest ski access</option></select></div>
     </div>
+    <section class="cloud-panel" aria-label="Shared private notes">
+      <strong>Private shared notes</strong>
+      <p id="avon-cloud-status" role="status">Checking cloud connection. Current device notes remain safe.</p>
+      <form id="avon-cloud-login" hidden><label for="avon-access-code" style="font-size:12px">Private access code</label><input id="avon-access-code" type="password" autocomplete="current-password" maxlength="512" required><button type="submit">Unlock shared notes</button></form>
+      <div class="cloud-actions" id="avon-cloud-actions" hidden>
+        <button type="button" id="avon-cloud-sync">Sync now</button>
+        <button type="button" id="avon-cloud-migrate">Upload existing device notes</button>
+        <button type="button" id="avon-cloud-conflicts" hidden>Review conflicting edits</button>
+        <button type="button" id="avon-cloud-logout">Sign out</button>
+      </div>
+    </section>
     <div class="export-tools" aria-label="Export notes">
       <button type="button" data-export="json" class="cursor-interaction">↓ Backup notes (JSON)</button>
       <button type="button" data-export="csv" class="cursor-interaction">↓ Export notes to Excel (CSV)</button>
@@ -162,7 +180,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       </div>
       <p class="map-disclaimer">Distances and times are approximate mapped walking routes from geocoded property addresses, not individual unit doors, to the Riverfront gondola boarding area or Beaver Creek Landing access near the Lower Beaver Creek Mountain Express chairlift. Routing may omit local shortcuts or seasonal pedestrian paths. The chairlift pin represents the approximate Landing access location, not the precise boarding gate. Walking in ski boots may take longer. Confirm winter access and operating status before visiting.</p>
     </section>
-    <footer>Information and photos from the linked Zillow and syndicated MLS listings; listing-agent attribution in each property’s details. HOA dues are shown as monthly equivalents. Verify availability, current rental status, HOA restrictions and town licensing before relying on them. Notes and favorites are stored only on this device/browser; they are not shared between buyer and agent or sent to a server.</footer>
+    <footer>Information and photos from the linked Zillow and syndicated MLS listings; listing-agent attribution in each property’s details. HOA dues are shown as monthly equivalents. Verify availability, current rental status, HOA restrictions and town licensing before relying on them. Unlocked private notes sync to Cloudflare D1. While locked, notes are device-local. Keep a regular JSON backup; existing browser data is preserved on migration.</footer>
   </main>
   <script>
     (function(){
@@ -181,6 +199,10 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       const notes=Object.fromEntries(properties.map(p=>[p.id,{rented:'',rent:'',str:'',buyer:'',agent:''}]));
       let view='cards',savedOnly=false,activeEditor=null;
       const storeKey='avonpreviews-tour-2026-12-v1';
+      const cloudDraftKey=storeKey+'-unconfirmed-cloud-drafts';
+      let cloudActive=false,cloudBusy=false,cloudLocalSnapshot=null,cloudTimer=null,cloudPoll=null;
+      let cloudRows=new Map(),cloudPending=new Map(),cloudConflicts=new Set();
+      const cloudFields=['rented','rent','str','buyer','agent','favorite'];
       const knownIds=new Set(properties.map(p=>p.id));
       try {
         const saved=JSON.parse(localStorage.getItem(storeKey)||'{}');
@@ -193,6 +215,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         }
       }catch(e){}
       function persist(){
+        if(cloudActive)return queueCloudChanges();
         try {localStorage.setItem(storeKey,JSON.stringify({favorites:[...favorites],notes}));return true;}
         catch(e){return false;}
       }
@@ -273,10 +296,117 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
           const imported=decodeImport(await file.text(),file.name);
           if(!window.confirm('Import nonempty fields from this backup? Your existing notes will not be overwritten.'))return;
           const result=mergeImport(imported);const saved=persist();if(activeEditor)noteFields.forEach(f=>f.value=notes[activeEditor][f.dataset.noteField]);render();
-          status.textContent=result.added+' fields restored; '+result.conflicts+' conflicts left unchanged. '+(saved?'Saved on this device.':'Browser storage unavailable; export again to keep your work.');
+          status.textContent=result.added+' fields restored; '+result.conflicts+' conflicts left unchanged. '+(saved?(cloudActive?'Queued for cloud sync.':'Saved on this device.'):'Browser storage unavailable; export again to keep your work.');
         }catch(err){status.textContent='Import failed. Please choose an Avon JSON or CSV export.';}
         finally{e.target.value='';}
       });
+      function copyDevice(){return {favorites:[...favorites],notes:JSON.parse(JSON.stringify(notes))};}
+      const keyOf=(id,field)=>id+'|'+field;
+      const blank=field=>field==='favorite'?'0':'';
+      const readField=(id,field)=>field==='favorite'?(favorites.has(id)?'1':'0'):notes[id][field];
+      function writeField(id,field,value){if(field==='favorite'){if(value==='1')favorites.add(id);else favorites.delete(id);}else notes[id][field]=value;}
+      function setCloudStatus(message){root.querySelector('#avon-cloud-status').textContent=message;root.querySelector('#avon-cloud-conflicts').hidden=!cloudConflicts.size;}
+      function savePending(){try{localStorage.setItem(cloudDraftKey,JSON.stringify([...cloudPending.values()]));return true;}catch{return false;}}
+      function cloudRequest(path,method='GET',data){
+        return fetch('/api/tour/'+path,{method,credentials:'same-origin',cache:'no-store',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)}).then(async response=>{
+          let payload;try{payload=await response.json();}catch{throw Error('Cloud service not configured.');}
+          if(!response.ok)throw Error(payload.error||'Cloud sync failed.');return payload;
+        });
+      }
+      function applyCloudRows(rows){
+        cloudRows=new Map(rows.map(r=>[keyOf(r.id,r.field),r]));
+        for(const id of knownIds)for(const field of cloudFields){const key=keyOf(id,field),p=cloudPending.get(key),r=cloudRows.get(key);if(!p)writeField(id,field,r?.value??blank(field));
+          else if(!cloudBusy&&p.expected!==(r?.revision??0)){if(p.value===(r?.value??blank(field))){cloudPending.delete(key);cloudConflicts.delete(key);writeField(id,field,p.value);}else cloudConflicts.add(key);}
+        }
+        if(activeEditor)noteFields.forEach(f=>{const key=keyOf(activeEditor,f.dataset.noteField);if(!cloudPending.has(key)&&f.value!==notes[activeEditor][f.dataset.noteField])f.value=notes[activeEditor][f.dataset.noteField];});
+        render();
+      }
+      async function activateCloud(){
+        const state=await cloudRequest('state');
+        if(!cloudActive)cloudLocalSnapshot=copyDevice();
+        cloudActive=true;cloudPending=new Map();cloudConflicts=new Set();
+        try{const drafts=JSON.parse(localStorage.getItem(cloudDraftKey)||'[]');for(const d of drafts)if(knownIds.has(d.id)&&cloudFields.includes(d.field)&&typeof d.value==='string'&&Number.isSafeInteger(d.expected))cloudPending.set(keyOf(d.id,d.field),d);}catch{}
+        applyCloudRows(state.rows);
+        for(const p of cloudPending.values())writeField(p.id,p.field,p.value);
+        if(activeEditor)noteFields.forEach(f=>f.value=notes[activeEditor][f.dataset.noteField]);
+        render();root.querySelector('#avon-cloud-login').hidden=true;root.querySelector('#avon-cloud-actions').hidden=false;
+        setCloudStatus(cloudPending.size?'Shared notes unlocked; unsynced device edits recovered.':'Shared notes unlocked. Use “Upload existing device notes” once to migrate earlier browser notes.');
+        if(cloudPending.size&&!cloudConflicts.size){clearTimeout(cloudTimer);cloudTimer=setTimeout(syncCloud,500);}
+        clearInterval(cloudPoll);cloudPoll=setInterval(refreshCloud,25000);
+      }
+      function queueCloudChanges(){
+        for(const id of knownIds)for(const field of cloudFields){
+          const key=keyOf(id,field),r=cloudRows.get(key),existing=cloudPending.get(key),value=readField(id,field);
+          if(value!==(r?.value??blank(field))||existing&&cloudBusy){cloudPending.set(key,{id,field,value,expected:existing?.expected??r?.revision??0});}
+          else if(existing&&!cloudBusy){cloudPending.delete(key);cloudConflicts.delete(key);}
+        }
+        const saved=savePending();setCloudStatus(cloudConflicts.size?'Conflicting edits kept on this device. Review before overwriting any cloud values.':cloudPending.size?'Changes queued for secure cloud sync.':'Shared notes up to date.');
+        if(!cloudConflicts.size){clearTimeout(cloudTimer);cloudTimer=setTimeout(syncCloud,700);}
+        return saved;
+      }
+      async function syncCloud(){
+        if(!cloudActive||cloudBusy||cloudConflicts.size)return;
+        if(!cloudPending.size){await refreshCloud();return;}
+        cloudBusy=true;const batch=[...cloudPending.values()].slice(0,12).map(p=>({...p}));let retry=false;
+        try{
+          const response=await cloudRequest('state','PATCH',{changes:batch}),sent=new Map(batch.map(p=>[keyOf(p.id,p.field),p]));
+          for(const a of response.applied){const key=keyOf(a.id,a.field),pending=cloudPending.get(key);if(!pending)continue;
+            if(pending.value===sent.get(key)?.value)cloudPending.delete(key);else pending.expected=a.revision;
+          }
+          for(const c of response.conflicts){const key=keyOf(c.id,c.field),p=cloudPending.get(key),r=response.rows.find(x=>keyOf(x.id,x.field)===key);
+            if(p&&p.value===(r?.value??blank(c.field)))cloudPending.delete(key);else if(p)cloudConflicts.add(key);
+          }
+          applyCloudRows(response.rows);const saved=savePending();
+          setCloudStatus(cloudConflicts.size?'Conflicting edits kept. Review before replacing a cloud value.':cloudPending.size?'Syncing additional edits…':'All changes saved to the shared cloud database.');
+          if(!saved&&cloudPending.size)setCloudStatus('Unable to back up unsynced drafts locally. Export your notes before leaving.');
+          retry=cloudPending.size&&!cloudConflicts.size;
+          if(activeEditor)noteStatus.textContent=cloudPending.size?'Sync pending — keep this page open.':'Saved to shared cloud database.';
+        }catch(err){
+          savePending();setCloudStatus('Cloud sync paused: '+err.message+' Your drafts remain on this device. Use Sync now to retry.');
+        }finally{cloudBusy=false;if(retry){clearTimeout(cloudTimer);cloudTimer=setTimeout(syncCloud,600);}}
+      }
+      async function refreshCloud(){
+        if(!cloudActive||cloudBusy||cloudPending.size)return;
+        cloudBusy=true;try{const s=await cloudRequest('state');applyCloudRows(s.rows);setCloudStatus('Shared notes up to date.');}
+        catch(err){setCloudStatus('Cloud refresh paused: '+err.message);}
+        finally{cloudBusy=false;if(cloudPending.size&&!cloudConflicts.size){clearTimeout(cloudTimer);cloudTimer=setTimeout(syncCloud,500);}}
+      }
+      async function checkCloud(){
+        try{const s=await cloudRequest('session');if(s.authenticated)await activateCloud();else{root.querySelector('#avon-cloud-login').hidden=false;setCloudStatus('Unlock the shared workspace. Your existing browser notes are still separate and available.');}}
+        catch{setCloudStatus('Cloud notes are not connected yet. Your original browser notes remain available; use Backup notes to save them.');}
+      }
+      root.querySelector('#avon-cloud-login').addEventListener('submit',async e=>{
+        e.preventDefault();const field=root.querySelector('#avon-access-code'),btn=e.target.querySelector('button');btn.disabled=true;
+        try{await cloudRequest('session','POST',{code:field.value});field.value='';await activateCloud();}
+        catch(err){setCloudStatus(err.message);}
+        finally{btn.disabled=false;}
+      });
+      root.querySelector('#avon-cloud-sync').addEventListener('click',syncCloud);
+      root.querySelector('#avon-cloud-migrate').addEventListener('click',()=>{
+        if(!cloudActive||!cloudLocalSnapshot)return;
+        if(!window.confirm('Upload existing browser notes into empty shared fields only? Existing cloud fields and your original local backup will not be overwritten.'))return;
+        const r=mergeImport(cloudLocalSnapshot);if(activeEditor)noteFields.forEach(f=>f.value=notes[activeEditor][f.dataset.noteField]);render();persist();setCloudStatus(r.added+' fields queued for cloud sync; '+r.conflicts+' differing fields retained in the original device backup.');
+      });
+      root.querySelector('#avon-cloud-conflicts').addEventListener('click',async()=>{
+        if(!cloudConflicts.size||cloudBusy)return;
+        try{
+          const state=await cloudRequest('state');applyCloudRows(state.rows);
+          if(!cloudConflicts.size){savePending();setCloudStatus('No unresolved conflicts.');return;}
+          const list=[...cloudConflicts].map(k=>{const p=cloudPending.get(k);return byId(p.id).address+' — '+p.field;}).join('\n');
+          if(!window.confirm('Replace these shared fields with your current device edits? Earlier cloud versions remain in database history. Cancel keeps both versions for later review.\n\n'+list))return;
+          for(const key of cloudConflicts){const p=cloudPending.get(key);if(p)p.expected=cloudRows.get(key)?.revision??0;}
+          cloudConflicts.clear();savePending();setCloudStatus('Retrying the explicitly approved conflicting edits…');await syncCloud();
+        }catch(err){setCloudStatus(err.message);}
+      });
+      root.querySelector('#avon-cloud-logout').addEventListener('click',async()=>{
+        if(cloudBusy||cloudPending.size){setCloudStatus('Unsynced edits remain. Sync them or export a backup before signing out.');return;}
+        try{await cloudRequest('session','DELETE');cloudActive=false;clearInterval(cloudPoll);clearTimeout(cloudTimer);
+          for(const id of knownIds)Object.assign(notes[id],cloudLocalSnapshot.notes[id]);favorites.clear();for(const id of cloudLocalSnapshot.favorites)favorites.add(id);
+          if(activeEditor)noteFields.forEach(f=>f.value=notes[activeEditor][f.dataset.noteField]);
+          root.querySelector('#avon-cloud-actions').hidden=true;root.querySelector('#avon-cloud-login').hidden=false;render();setCloudStatus('Signed out. Showing your original browser-local notes.');
+        }catch(err){setCloudStatus(err.message);}
+      });
+      window.addEventListener('focus',()=>{if(cloudActive&&!cloudPending.size)refreshCloud();});
       const money=n=>'$'+Number(n).toLocaleString('en-US',{maximumFractionDigits:0});
       const byId=id=>properties.find(p=>p.id===id);
       const photoAlt=(p,idx)=>`Listing photo ${idx+1} of ${p.address}, Avon, Colorado`;
@@ -368,7 +498,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         const p=byId(id);if(!p)return;
         activeEditor=id;noteTitle.textContent=p.address;
         noteFields.forEach(field=>{field.value=notes[id][field.dataset.noteField];});
-        noteStatus.textContent='Changes are saved in this browser only.';
+        noteStatus.textContent=cloudActive?'Changes sync to your private shared workspace.':'Changes are saved in this browser only.';
         panel.hidden=false;panel.scrollIntoView({block:'nearest',behavior:'smooth'});
       }
       function closeEditor(){
@@ -382,7 +512,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         if((field==='rented'||field==='str')&&!['','yes','no'].includes(value))return;
         if(field==='rent'&&value!==''&&(!Number.isFinite(Number(value))||Number(value)<0)){e.target.setAttribute('aria-invalid','true');noteStatus.textContent='Enter a nonnegative monthly rent.';return;} e.target.removeAttribute('aria-invalid');
         notes[activeEditor][field]=value;
-        noteStatus.textContent=persist()?'Saved on this device.':'Browser storage unavailable; changes kept until this page closes.';
+        noteStatus.textContent=persist()?(cloudActive?'Draft backed up; syncing to cloud…':'Saved on this device.'):'Browser storage unavailable; export a backup before closing.';
         const status=root.querySelector(`[data-status-for="${activeEditor}"]`);if(status)status.textContent=statusText(activeEditor);
         const summary=root.querySelector(`[data-tour-summary="${activeEditor}"]`);if(summary)summary.innerHTML=concreteNotes(activeEditor);
         if(view==='table'&&['rented','rent','str'].includes(field))render();
@@ -401,7 +531,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         else if('closeEditor' in d)closeEditor();
         else if(d.expand){let open=!expanded.has(d.expand);if(open)expanded.add(d.expand);else expanded.delete(d.expand);btn.setAttribute('aria-expanded',String(open));btn.textContent=open?'Less':'Details';btn.closest('article').querySelector('.details').hidden=!open;}
       });
-      complex.addEventListener('change',render);sort.addEventListener('change',render);render();
+      complex.addEventListener('change',render);sort.addEventListener('change',render);render();checkCloud();
 
     })();
   </script>
