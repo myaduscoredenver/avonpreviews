@@ -1,0 +1,17 @@
+{
+  "name": "avonpreviews",
+  "compatibility_date": "2026-12-26",
+  "main": "worker.mjs",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/tour/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "AVON_DB",
+      "database_name": "avon-tour-notes",
+      "database_id": "REPLACE_WITH_DATABASE_UUID"
+    }
+  ]
+}
