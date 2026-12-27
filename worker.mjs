@@ -28,7 +28,7 @@ async function body(request,max=3000000){
  const raw=await request.text();if(enc.encode(raw).length>max)throw Error('Body too large');return JSON.parse(raw);
 }
 function valid(item){
- if(!item||!IDS.has(item.id)||!FIELDS.has(item.field)||typeof item.value!=='string'||!Number.isSafeInteger(item.expected)||item.expected<0)return false;
+ if(!item||!(item.id==='tour-logistics'?item.field==='agent':IDS.has(item.id)&&FIELDS.has(item.field))||typeof item.value!=='string'||!Number.isSafeInteger(item.expected)||item.expected<0)return false;
  if(item.field==='favorite')return ['0','1'].includes(item.value);
  if(item.field==='rented'||item.field==='str')return ['','yes','no'].includes(item.value);
  if(item.field==='rent')return item.value===''||(item.value.length<=32&&Number.isFinite(Number(item.value))&&Number(item.value)>=0);
@@ -74,7 +74,7 @@ export default {
      if(method!=='PATCH')return json({error:'Method not allowed.'},405);
      let data;try{data=await body(request);}catch{return json({error:'Invalid changes.'},400);}
      const changes=data?.changes;
-     if(!Array.isArray(changes)||!changes.length||changes.length>66||!changes.every(valid)||new Set(changes.map(c=>c.id+'|'+c.field)).size!==changes.length)return json({error:'Invalid note fields.'},400);
+     if(!Array.isArray(changes)||!changes.length||changes.length>67||!changes.every(valid)||new Set(changes.map(c=>c.id+'|'+c.field)).size!==changes.length)return json({error:'Invalid note fields.'},400);
      // Each field uses optimistic version checking; trigger history retains every accepted version.
      const results=await db.batch(changes.map(c=>changeStatement(db,c)));
      const applied=[],conflicts=[];

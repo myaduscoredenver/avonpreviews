@@ -34,6 +34,10 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
     #avon-property-preview select,#avon-property-preview .saved-filter{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:8px 10px;max-width:100%;}
     #avon-property-preview .cloud-panel{margin:0 0 14px;padding:12px;border:1px solid var(--line);background:var(--surface);border-radius:9px;}
     #avon-property-preview .cloud-panel strong{font-size:13px;}
+    #avon-property-preview .logistics-panel{margin:22px 0 16px;padding:18px;}
+    #avon-property-preview .logistics-panel h2{font-size:20px;margin:0 0 6px;}
+    #avon-property-preview .logistics-panel textarea{display:block;width:100%;min-height:430px;resize:vertical;box-sizing:border-box;font:inherit;line-height:1.6;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:13px;margin:10px 0;}
+    #avon-property-preview .logistics-panel textarea[hidden]{display:none;}
     #avon-property-preview .cloud-panel p{margin:4px 0 6px;font-size:12px;color:var(--muted);}
     #avon-property-preview .cloud-actions,#avon-property-preview .cloud-panel form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
     #avon-property-preview .cloud-panel input{min-width:140px;flex:1;max-width:260px;padding:9px;background:var(--paper);border:1px solid var(--line);border-radius:6px;color:var(--ink);}
@@ -180,6 +184,11 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       </div>
       <p class="map-disclaimer">Distances and times are approximate mapped walking routes from geocoded property addresses, not individual unit doors, to the Riverfront gondola boarding area or Beaver Creek Landing access near the Lower Beaver Creek Mountain Express chairlift. Routing may omit local shortcuts or seasonal pedestrian paths. The chairlift pin represents the approximate Landing access location, not the precise boarding gate. Walking in ski boots may take longer. Confirm winter access and operating status before visiting.</p>
     </section>
+    <section class="cloud-panel logistics-panel" id="avon-logistics" aria-labelledby="avon-logistics-title">
+      <h2 id="avon-logistics-title">Logistics</h2>
+      <p id="avon-logistics-status" role="status">Unlock private shared notes to view the showing itinerary.</p>
+      <textarea id="avon-logistics-text" aria-label="Showing logistics" rows="20" maxlength="50000" placeholder="Add your showing itinerary and agent updates…" hidden disabled></textarea>
+    </section>
     <footer>Information and photos from the linked Zillow and syndicated MLS listings; listing-agent attribution in each property’s details. HOA dues are shown as monthly equivalents. Verify availability, current rental status, HOA restrictions and town licensing before relying on them. Unlocked private notes sync to Cloudflare D1. While locked, notes are device-local. Keep a regular JSON backup; existing browser data is preserved on migration.</footer>
   </main>
   <script>
@@ -197,6 +206,9 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       const strCard=id=>`<div class="str-status ${townStr[id].byRight||townStr[id].available>0?'good':'capped'}"><strong>STR allowed: ${strLabel(id)}</strong><small>${strReport(id)} <a href="https://www.avon.org/str" target="_blank" rel="noopener">Verify ↗</a></small></div>`;
       const favorites=new Set(), photoIndex={}, expanded=new Set();
       const notes=Object.fromEntries(properties.map(p=>[p.id,{rented:'',rent:'',str:'',buyer:'',agent:''}]));
+      const LOG_ID='tour-logistics';
+      notes[LOG_ID]={agent:''};
+      const logisticsInput=root.querySelector('#avon-logistics-text'),logisticsStatus=root.querySelector('#avon-logistics-status');
       let view='cards',savedOnly=false,activeEditor=null;
       const storeKey='avonpreviews-tour-2026-12-v1';
       const cloudDraftKey=storeKey+'-unconfirmed-cloud-drafts';
@@ -204,6 +216,8 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       let cloudRows=new Map(),cloudPending=new Map(),cloudConflicts=new Set();
       const cloudFields=['rented','rent','str','buyer','agent','favorite'];
       const knownIds=new Set(properties.map(p=>p.id));
+      const cloudPairs=[...properties.flatMap(p=>cloudFields.map(field=>[p.id,field])),[LOG_ID,'agent']];
+      const allowedCloudPair=(id,field)=>id===LOG_ID?field==='agent':knownIds.has(id)&&cloudFields.includes(field);
       try {
         const saved=JSON.parse(localStorage.getItem(storeKey)||'{}');
         for(const id of Array.isArray(saved.favorites)?saved.favorites:[])if(knownIds.has(id))favorites.add(id);
@@ -239,6 +253,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         };
         const head=['Property ID','Address','Condo complex','MLS','List price ($)','Beds','Baths','Sq. ft.','HOA per month ($)','Year built','Zillow','Favorite','Currently rented?','Monthly rent ($)','Short-term rentals allowed?','Buyer notes','Agent conversation notes'];
         const values=rows.map(r=>[r.id,r.address,r.complex,r.mls,r.price,r.beds,r.baths,r.sqft,r.hoaMonthly,r.yearBuilt,r.zillow,r.favorite?'Yes':'No',r.rented,r.monthlyRent,r.shortTermRentals,r.buyerNotes,r.agentNotes]);
+        if(cloudActive&&notes[LOG_ID].agent)values.push([LOG_ID,'Showing logistics','','','','','','','','','','','','','','',notes[LOG_ID].agent]);
         return {name:'avon-notes-'+stamp+'.csv',type:'text/csv;charset=utf-8',data:'\uFEFF'+[head,...values].map(row=>row.map(csvCell).join(',')).join('\r\n')};
       }
       function downloadExport(format){
@@ -274,7 +289,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         const [header,...rows]=parseCSV(content),cols=['Property ID','Currently rented?','Monthly rent ($)','Short-term rentals allowed?','Buyer notes','Agent conversation notes','Favorite'];
         if(!header||!cols.every(c=>header.includes(c)))throw Error('Not an Avon CSV export');
         const index=Object.fromEntries(cols.map(k=>[k,header.indexOf(k)]));const out={notes:{},favorites:[]};
-        for(const r of rows){const get=k=>r[index[k]]??'',id=get('Property ID');if(!knownIds.has(id))continue;out.notes[id]={rented:get('Currently rented?'),rent:get('Monthly rent ($)'),str:get('Short-term rentals allowed?'),buyer:get('Buyer notes'),agent:get('Agent conversation notes')};if(get('Favorite')==='Yes')out.favorites.push(id);}
+        for(const r of rows){const get=k=>r[index[k]]??'',id=get('Property ID');if(id===LOG_ID){out.notes[id]={agent:get('Agent conversation notes')};continue;}if(!knownIds.has(id))continue;out.notes[id]={rented:get('Currently rented?'),rent:get('Monthly rent ($)'),str:get('Short-term rentals allowed?'),buyer:get('Buyer notes'),agent:get('Agent conversation notes')};if(get('Favorite')==='Yes')out.favorites.push(id);}
         return out;
       }
       function mergeImport(imported){
@@ -288,12 +303,15 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
           }
           if(imported.favorites.includes(id)&&!favorites.has(id)){favorites.add(id);added++;}
         }
+        const logistics=imported.notes?.[LOG_ID]?.agent;
+        if(cloudActive&&typeof logistics==='string'&&logistics.trim()&&logistics.length<=50000){if(!notes[LOG_ID].agent){notes[LOG_ID].agent=logistics;added++;}else if(notes[LOG_ID].agent!==logistics)conflicts++;}
         return {added,conflicts};
       }
       root.querySelector('#avon-import-file').addEventListener('change',async e=>{
         const file=e.target.files?.[0];if(!file)return;const status=root.querySelector('#avon-export-status');
         try{if(file.size>5000000)throw Error('File too large');
           const imported=decodeImport(await file.text(),file.name);
+          if(!cloudActive&&imported.notes?.[LOG_ID]?.agent){status.textContent='Unlock private shared notes before importing a backup containing logistics.';return;}
           if(!window.confirm('Import nonempty fields from this backup? Your existing notes will not be overwritten.'))return;
           const result=mergeImport(imported);const saved=persist();if(activeEditor)noteFields.forEach(f=>f.value=notes[activeEditor][f.dataset.noteField]);render();
           status.textContent=result.added+' fields restored; '+result.conflicts+' conflicts left unchanged. '+(saved?(cloudActive?'Queued for cloud sync.':'Saved on this device.'):'Browser storage unavailable; export again to keep your work.');
@@ -305,7 +323,9 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       const blank=field=>field==='favorite'?'0':'';
       const readField=(id,field)=>field==='favorite'?(favorites.has(id)?'1':'0'):notes[id][field];
       function writeField(id,field,value){if(field==='favorite'){if(value==='1')favorites.add(id);else favorites.delete(id);}else notes[id][field]=value;}
-      function setCloudStatus(message){root.querySelector('#avon-cloud-status').textContent=message;root.querySelector('#avon-cloud-conflicts').hidden=!cloudConflicts.size;}
+      function setCloudStatus(message){root.querySelector('#avon-cloud-status').textContent=message;root.querySelector('#avon-cloud-conflicts').hidden=!cloudConflicts.size;if(cloudActive)logisticsStatus.textContent=message;}
+      function renderLogistics(){logisticsInput.hidden=!cloudActive;logisticsInput.disabled=!cloudActive;if(cloudActive){if(logisticsInput.value!==notes[LOG_ID].agent)logisticsInput.value=notes[LOG_ID].agent;}else{logisticsInput.value='';logisticsStatus.textContent='Unlock private shared notes to view the showing itinerary.';}}
+      logisticsInput.addEventListener('input',()=>{if(!cloudActive)return;notes[LOG_ID].agent=logisticsInput.value;persist();});
       function savePending(){try{localStorage.setItem(cloudDraftKey,JSON.stringify([...cloudPending.values()]));return true;}catch{return false;}}
       function cloudRequest(path,method='GET',data){
         return fetch('/api/tour/'+path,{method,credentials:'same-origin',cache:'no-store',headers:data===undefined?{}:{'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)}).then(async response=>{
@@ -315,7 +335,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       }
       function applyCloudRows(rows){
         cloudRows=new Map(rows.map(r=>[keyOf(r.id,r.field),r]));
-        for(const id of knownIds)for(const field of cloudFields){const key=keyOf(id,field),p=cloudPending.get(key),r=cloudRows.get(key);if(!p)writeField(id,field,r?.value??blank(field));
+        for(const [id,field] of cloudPairs){const key=keyOf(id,field),p=cloudPending.get(key),r=cloudRows.get(key);if(!p)writeField(id,field,r?.value??blank(field));
           else if(!cloudBusy&&p.expected!==(r?.revision??0)){if(p.value===(r?.value??blank(field))){cloudPending.delete(key);cloudConflicts.delete(key);writeField(id,field,p.value);}else cloudConflicts.add(key);}
         }
         if(activeEditor)noteFields.forEach(f=>{const key=keyOf(activeEditor,f.dataset.noteField);if(!cloudPending.has(key)&&f.value!==notes[activeEditor][f.dataset.noteField])f.value=notes[activeEditor][f.dataset.noteField];});
@@ -325,7 +345,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         const state=await cloudRequest('state');
         if(!cloudActive)cloudLocalSnapshot=copyDevice();
         cloudActive=true;cloudPending=new Map();cloudConflicts=new Set();
-        try{const drafts=JSON.parse(localStorage.getItem(cloudDraftKey)||'[]');for(const d of drafts)if(knownIds.has(d.id)&&cloudFields.includes(d.field)&&typeof d.value==='string'&&Number.isSafeInteger(d.expected))cloudPending.set(keyOf(d.id,d.field),d);}catch{}
+        try{const drafts=JSON.parse(localStorage.getItem(cloudDraftKey)||'[]');for(const d of drafts)if(allowedCloudPair(d.id,d.field)&&typeof d.value==='string'&&Number.isSafeInteger(d.expected))cloudPending.set(keyOf(d.id,d.field),d);}catch{}
         applyCloudRows(state.rows);
         for(const p of cloudPending.values())writeField(p.id,p.field,p.value);
         if(activeEditor)noteFields.forEach(f=>f.value=notes[activeEditor][f.dataset.noteField]);
@@ -335,7 +355,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         clearInterval(cloudPoll);cloudPoll=setInterval(refreshCloud,25000);
       }
       function queueCloudChanges(){
-        for(const id of knownIds)for(const field of cloudFields){
+        for(const [id,field] of cloudPairs){
           const key=keyOf(id,field),r=cloudRows.get(key),existing=cloudPending.get(key),value=readField(id,field);
           if(value!==(r?.value??blank(field))||existing&&cloudBusy){cloudPending.set(key,{id,field,value,expected:existing?.expected??r?.revision??0});}
           else if(existing&&!cloudBusy){cloudPending.delete(key);cloudConflicts.delete(key);}
@@ -392,7 +412,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         try{
           const state=await cloudRequest('state');applyCloudRows(state.rows);
           if(!cloudConflicts.size){savePending();setCloudStatus('No unresolved conflicts.');return;}
-          const list=[...cloudConflicts].map(k=>{const p=cloudPending.get(k);return byId(p.id).address+' — '+p.field;}).join('\n');
+          const list=[...cloudConflicts].map(k=>{const p=cloudPending.get(k);return (p.id===LOG_ID?'Showing logistics':byId(p.id).address)+' — '+p.field;}).join('\n');
           if(!window.confirm('Replace these shared fields with your current device edits? Earlier cloud versions remain in database history. Cancel keeps both versions for later review.\n\n'+list))return;
           for(const key of cloudConflicts){const p=cloudPending.get(key);if(p)p.expected=cloudRows.get(key)?.revision??0;}
           cloudConflicts.clear();savePending();setCloudStatus('Retrying the explicitly approved conflicting edits…');await syncCloud();
@@ -401,7 +421,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       root.querySelector('#avon-cloud-logout').addEventListener('click',async()=>{
         if(cloudBusy||cloudPending.size){setCloudStatus('Unsynced edits remain. Sync them or export a backup before signing out.');return;}
         try{await cloudRequest('session','DELETE');cloudActive=false;clearInterval(cloudPoll);clearTimeout(cloudTimer);
-          for(const id of knownIds)Object.assign(notes[id],cloudLocalSnapshot.notes[id]);favorites.clear();for(const id of cloudLocalSnapshot.favorites)favorites.add(id);
+          for(const id of knownIds)Object.assign(notes[id],cloudLocalSnapshot.notes[id]);notes[LOG_ID].agent='';favorites.clear();for(const id of cloudLocalSnapshot.favorites)favorites.add(id);
           if(activeEditor)noteFields.forEach(f=>f.value=notes[activeEditor][f.dataset.noteField]);
           root.querySelector('#avon-cloud-actions').hidden=true;root.querySelector('#avon-cloud-login').hidden=false;render();setCloudStatus('Signed out. Showing your original browser-local notes.');
         }catch(err){setCloudStatus(err.message);}
@@ -490,6 +510,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       }
       function tableRow(p){const n=notes[p.id];return `<tr><td><a href="${p.url}" target="_blank" rel="noopener noreferrer">${p.address} ↗</a></td><td>${money(p.price)}</td><td>${p.beds} / ${p.baths}${p.bathNote?'*':''}</td><td>${p.sqft.toLocaleString('en-US')}${p.sfNote?'*':''}</td><td>${money(p.hoa)}</td><td>${money(p.price/p.sqft)}</td><td>${p.built}</td><td><button type="button" class="map-button cursor-interaction" data-map-listing="${p.id}">${mile(nearest(p.id).meters)} · ${minutes(nearest(p.id).seconds)}</button><br><span style="font-size:10px;color:var(--muted)">${liftName(nearest(p.id).lift)}</span></td><td>${strLabel(p.id)}</td><td>${yesNo(n.rented)}</td><td>${n.rented==='yes'?currentRent(n.rent):n.rent&&n.rent!=='0'?currentRent(n.rent)+' (unconfirmed)':'—'}</td><td>${yesNo(n.str)}</td><td><button type="button" class="table-notes cursor-interaction" data-notes="${p.id}">Edit${noteCount(n)?` (${noteCount(n)})`:''}</button></td></tr>`;}
       function render(){
+        renderLogistics();
         let rows=ordered();root.querySelector('#avon-count').textContent=`${rows.length} ${rows.length===1?'property':'properties'}${savedOnly?' saved':''}`;save.textContent=`${savedOnly?'♥':'♡'} Saved (${favorites.size})`;save.setAttribute('aria-pressed',String(savedOnly));cards.hidden=view!=='cards';comparison.hidden=view!=='table';mapView.hidden=view!=='map';
         if(view==='cards')cards.innerHTML=rows.length?rows.map(listing).join(''):'<div class="empty">No matching properties.</div>';
         else if(view==='table')comparison.innerHTML=rows.length?`<div class="table-wrap"><table><thead><tr><th>Property</th><th>Price</th><th>Beds / baths</th><th>Sq. ft.</th><th>HOA/mo</th><th>$/sf</th><th>Built</th><th>Ski access walk</th><th>Town STR-Full</th><th>Rented?</th><th>Rent figure/mo</th><th>Recorded STR answer</th><th>Notes</th></tr></thead><tbody>${rows.map(tableRow).join('')}</tbody></table></div><p style="font-size:11px;color:var(--muted);margin:9px 0 0;">— Rental answer not confirmed. * R302 square footage and #210 bath count vary across listing sources; verify with the listing agents.</p>`:'<div class="empty">No matching properties.</div>';
