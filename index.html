@@ -54,6 +54,8 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
     #avon-property-preview .listing{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0;overflow:hidden;}
     #avon-property-preview .photo{aspect-ratio:1.64;position:relative;background:#d6e0e1;overflow:hidden;}
     #avon-property-preview .photo img{width:100%;height:100%;display:block;object-fit:cover;}
+    #avon-property-preview .pending-banner{position:absolute;top:10px;left:0;max-width:calc(100% - 50px);padding:7px 12px;background:#a72b32;color:#fff;font-size:11px;font-weight:800;letter-spacing:.07em;line-height:1.2;border-radius:0 5px 5px 0;box-shadow:0 2px 6px #0003;}
+    #avon-property-preview .pending-table{display:inline-block;margin-top:4px;color:#a72b32;font-size:10px;font-weight:800;letter-spacing:.04em;}
     #avon-property-preview .photo-next,#avon-property-preview .photo-prev,#avon-property-preview .favorite{border:0;border-radius:100px;display:grid;place-items:center;background:rgba(255,255,255,.94);color:#173b4c;position:absolute;width:34px;height:34px;}
     #avon-property-preview .favorite{right:9px;top:9px;font-size:20px;} #avon-property-preview .favorite[aria-pressed=true]{color:#ae4e39;}
     #avon-property-preview .photo-next{right:9px;bottom:9px;font-size:22px;} #avon-property-preview .photo-prev{right:49px;bottom:9px;font-size:22px;} #avon-property-preview .photo-counter{position:absolute;bottom:11px;left:10px;background:#132c36bc;color:white;padding:3px 7px;border-radius:5px;font-size:11px;}
@@ -205,6 +207,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       const strReport=id=>townStr[id].byRight?'Town Core — no 15% cap; license and HOA approval required.':townStr[id].active+' active full licenses / '+townStr[id].units+' units. '+(townStr[id].available>0?'Available across the complex.':'At or above the cap; no new full licenses reported.')+' Nov 16, 2026.';
       const strCard=id=>`<div class="str-status ${townStr[id].byRight||townStr[id].available>0?'good':'capped'}"><strong>STR allowed: ${strLabel(id)}</strong><small>${strReport(id)} <a href="https://www.avon.org/str" target="_blank" rel="noopener">Verify ↗</a></small></div>`;
       const favorites=new Set(), photoIndex={}, expanded=new Set();
+      const pendingIds=new Set(['d102','r302']);
       const notes=Object.fromEntries(properties.map(p=>[p.id,{rented:'',rent:'',str:'',buyer:'',agent:''}]));
       const LOG_ID='tour-logistics';
       notes[LOG_ID]={agent:''};
@@ -492,6 +495,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         let idx=photoIndex[p.id]||0;
         return `<article class="listing" data-listing="${p.id}">
           <div class="photo"><img src="${p.photos[idx]}" alt="${photoAlt(p,idx)}" loading="lazy">
+            ${pendingIds.has(p.id)?'<span class="pending-banner">PENDING · UNDER CONTRACT</span>':''}
             <button type="button" class="favorite cursor-interaction" data-favorite="${p.id}" aria-label="${favorites.has(p.id)?'Remove from saved':'Save'} ${p.address}" aria-pressed="${favorites.has(p.id)}">${favorites.has(p.id)?'♥':'♡'}</button>
             <span class="photo-counter">${idx+1} / ${p.photos.length}</span>
             ${p.photos.length>1?`<button type="button" class="photo-prev cursor-interaction" data-prev="${p.id}" aria-label="Previous listing photo">‹</button><button type="button" class="photo-next cursor-interaction" data-next="${p.id}" aria-label="Next listing photo">›</button>`:''}
@@ -508,7 +512,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
             <div class="details" ${expanded.has(p.id)?'':'hidden'}><dl><dt>Property taxes</dt><dd>${money(p.tax)}/yr (listed)</dd><dt>MLS #</dt><dd>${p.mls}</dd><dt>Listing agent</dt><dd>${p.agent}</dd><dt>Brokerage</dt><dd>${p.broker}</dd><dt>Phone</dt><dd><a href="tel:${p.phone.replaceAll('-','')}">${p.phone}</a></dd><dt>Email</dt><dd><a href="mailto:${p.email}">${p.email}</a></dd></dl>${p.sfNote||p.bathNote?`<p class="verify">* ${p.sfNote||p.bathNote}</p>`:''}</div>
           </div></article>`;
       }
-      function tableRow(p){const n=notes[p.id];return `<tr><td><a href="${p.url}" target="_blank" rel="noopener noreferrer">${p.address} ↗</a></td><td>${money(p.price)}</td><td>${p.beds} / ${p.baths}${p.bathNote?'*':''}</td><td>${p.sqft.toLocaleString('en-US')}${p.sfNote?'*':''}</td><td>${money(p.hoa)}</td><td>${money(p.price/p.sqft)}</td><td>${p.built}</td><td><button type="button" class="map-button cursor-interaction" data-map-listing="${p.id}">${mile(nearest(p.id).meters)} · ${minutes(nearest(p.id).seconds)}</button><br><span style="font-size:10px;color:var(--muted)">${liftName(nearest(p.id).lift)}</span></td><td>${strLabel(p.id)}</td><td>${yesNo(n.rented)}</td><td>${n.rented==='yes'?currentRent(n.rent):n.rent&&n.rent!=='0'?currentRent(n.rent)+' (unconfirmed)':'—'}</td><td>${yesNo(n.str)}</td><td><button type="button" class="table-notes cursor-interaction" data-notes="${p.id}">Edit${noteCount(n)?` (${noteCount(n)})`:''}</button></td></tr>`;}
+      function tableRow(p){const n=notes[p.id];return `<tr><td><a href="${p.url}" target="_blank" rel="noopener noreferrer">${p.address} ↗</a>${pendingIds.has(p.id)?'<br><span class="pending-table">PENDING · UNDER CONTRACT</span>':''}</td><td>${money(p.price)}</td><td>${p.beds} / ${p.baths}${p.bathNote?'*':''}</td><td>${p.sqft.toLocaleString('en-US')}${p.sfNote?'*':''}</td><td>${money(p.hoa)}</td><td>${money(p.price/p.sqft)}</td><td>${p.built}</td><td><button type="button" class="map-button cursor-interaction" data-map-listing="${p.id}">${mile(nearest(p.id).meters)} · ${minutes(nearest(p.id).seconds)}</button><br><span style="font-size:10px;color:var(--muted)">${liftName(nearest(p.id).lift)}</span></td><td>${strLabel(p.id)}</td><td>${yesNo(n.rented)}</td><td>${n.rented==='yes'?currentRent(n.rent):n.rent&&n.rent!=='0'?currentRent(n.rent)+' (unconfirmed)':'—'}</td><td>${yesNo(n.str)}</td><td><button type="button" class="table-notes cursor-interaction" data-notes="${p.id}">Edit${noteCount(n)?` (${noteCount(n)})`:''}</button></td></tr>`;}
       function render(){
         renderLogistics();
         let rows=ordered();root.querySelector('#avon-count').textContent=`${rows.length} ${rows.length===1?'property':'properties'}${savedOnly?' saved':''}`;save.textContent=`${savedOnly?'♥':'♡'} Saved (${favorites.size})`;save.setAttribute('aria-pressed',String(savedOnly));cards.hidden=view!=='cards';comparison.hidden=view!=='table';mapView.hidden=view!=='map';
