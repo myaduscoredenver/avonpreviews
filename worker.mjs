@@ -1,4 +1,4 @@
-const IDS=new Set(['r302','a203','p102','b110','d102','c307','c312','b5','a4','404','210']);
+const IDS=new Set(['r302','a203','p102','b110','d102','c307','c312','b5','a4','404','210','522']);
 const FIELDS=new Set(['rented','rent','str','buyer','agent','favorite']);
 const COOKIE='avon_tour_session';
 const TTL=30*24*60*60;
@@ -74,7 +74,7 @@ export default {
      if(method!=='PATCH')return json({error:'Method not allowed.'},405);
      let data;try{data=await body(request);}catch{return json({error:'Invalid changes.'},400);}
      const changes=data?.changes;
-     if(!Array.isArray(changes)||!changes.length||changes.length>67||!changes.every(valid)||new Set(changes.map(c=>c.id+'|'+c.field)).size!==changes.length)return json({error:'Invalid note fields.'},400);
+     if(!Array.isArray(changes)||!changes.length||changes.length>IDS.size*FIELDS.size+1||!changes.every(valid)||new Set(changes.map(c=>c.id+'|'+c.field)).size!==changes.length)return json({error:'Invalid note fields.'},400);
      // Each field uses optimistic version checking; trigger history retains every accepted version.
      const results=await db.batch(changes.map(c=>changeStatement(db,c)));
      const applied=[],conflicts=[];
