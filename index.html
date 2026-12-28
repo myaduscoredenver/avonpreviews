@@ -136,7 +136,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
   <main class="body">
     <div class="toolbar">
       <div class="toolbar-left"><div class="switch" aria-label="View mode"><button type="button" data-view="cards" aria-pressed="true" class="cursor-interaction">Properties</button><button type="button" data-view="table" aria-pressed="false" class="cursor-interaction">Compare</button><button type="button" data-view="map" aria-pressed="false" class="cursor-interaction">Map</button></div><button class="saved-filter cursor-interaction" aria-pressed="false" type="button">♡ Saved (0)</button></div>
-      <div class="toolbar-right"><select aria-label="Condo complex" id="avon-complex"><option value="all">All complexes</option><option value="Sunridge Condos 2">Sunridge Condos 2</option><option value="Liftview / Sunridge 1">Liftview / Sunridge 1</option><option value="Lakeview at Benchmark">Lakeview at Benchmark</option><option value="The Seasons at Avon">The Seasons at Avon</option><option value="Avon Center">Avon Center</option></select><select aria-label="Sort properties" id="avon-sort"><option value="price">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="sqft">Size: largest first</option><option value="hoa">HOA: low to high</option><option value="psf">Price per sq ft</option><option value="ski">Closest ski access</option></select></div>
+      <div class="toolbar-right"><select aria-label="Condo complex" id="avon-complex"><option value="all">All complexes</option><option value="Sunridge Condos 2">Sunridge Condos 2</option><option value="Liftview / Sunridge 1">Liftview / Sunridge 1</option><option value="Lakeview at Benchmark">Lakeview at Benchmark</option><option value="The Seasons at Avon">The Seasons at Avon</option><option value="Avon Center">Avon Center</option></select><select aria-label="Sort properties" id="avon-sort"><option value="price">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="sqft">Size: largest first</option><option value="hoa">HOA: low to high</option><option value="psf">Price per sq ft</option><option value="ski">Closest ski access</option><option value="logistics">Showing order (logistics)</option></select></div>
     </div>
     <section class="cloud-panel" aria-label="Shared private notes">
       <strong>Private shared notes</strong>
@@ -490,7 +490,32 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
       const statusText=id=>{const n=notes[id],a=answerCount(n),c=noteCount(n);return [a?`${a}/3 answered`:'',c?`${c} ${c===1?'note':'notes'}`:''].filter(Boolean).join(' · ')||'Open →';};
       const yesNo=v=>v==='yes'?'Yes':v==='no'?'No':'—';
       const currentRent=v=>v!==''&&Number.isFinite(Number(v))&&Number(v)>=0?money(Number(v)):'—';
-      function ordered(){let result=properties.filter(p=>(complex.value==='all'||p.complex===complex.value)&&(!savedOnly||favorites.has(p.id)));let mode=sort.value;return result.sort((a,b)=>mode==='price-desc'?b.price-a.price:mode==='sqft'?b.sqft-a.sqft:mode==='hoa'?a.hoa-b.hoa:mode==='psf'?a.price/a.sqft-b.price/b.sqft:mode==='ski'?nearest(a.id).meters-nearest(b.id).meters:a.price-b.price);}
+      // Follow the shared itinerary when unlocked; otherwise use the planned route without exposing private notes or times.
+      const plannedLogisticsOrder=['404','522','c312','c307','b110','p102','a203','b5','a4','210'];
+      const normalizeTourAddress=value=>String(value).toLowerCase().replace(/\b(boulevard|blvd)\b/g,'blvd').replace(/\b(road|rd)\b/g,'rd').replace(/\b(unit|suite|apt)\b/g,'').replace(/[^a-z0-9]/g,'');
+      function logisticsOrder(){
+        const ids=[],seen=new Set();
+        if(cloudActive){
+          for(const line of notes[LOG_ID].agent.split(/\r?\n/)){
+            const heading=line.match(/^\s*\d{1,2}:\d{2}\s*(?:[AP]\.?M\.?)?\s*[—–-]\s*(.+?)\s*$/i);
+            if(!heading)continue;
+            const address=heading[1].split('|')[0].replace(/\s*\([^)]*\)\s*$/,'').trim();
+            const p=properties.find(p=>normalizeTourAddress(p.address)===normalizeTourAddress(address));
+            if(p&&!pendingIds.has(p.id)&&!seen.has(p.id)){ids.push(p.id);seen.add(p.id);}
+          }
+        }
+        for(const id of [...plannedLogisticsOrder,...properties.map(p=>p.id)])if(!pendingIds.has(id)&&!seen.has(id)){ids.push(id);seen.add(id);}
+        return new Map(ids.map((id,index)=>[id,index]));
+      }
+      function ordered(){
+        let result=properties.filter(p=>(complex.value==='all'||p.complex===complex.value)&&(!savedOnly||favorites.has(p.id)));
+        let mode=sort.value;
+        if(mode==='logistics'){
+          const rank=logisticsOrder();
+          return result.sort((a,b)=>Number(pendingIds.has(a.id))-Number(pendingIds.has(b.id))||(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity)||a.price-b.price||a.id.localeCompare(b.id));
+        }
+        return result.sort((a,b)=>mode==='price-desc'?b.price-a.price:mode==='sqft'?b.sqft-a.sqft:mode==='hoa'?a.hoa-b.hoa:mode==='psf'?a.price/a.sqft-b.price/b.sqft:mode==='ski'?nearest(a.id).meters-nearest(b.id).meters:a.price-b.price);
+      }
       function listing(p){
         let idx=photoIndex[p.id]||0;
         return `<article class="listing" data-listing="${p.id}">
@@ -557,7 +582,7 @@ body{margin:0;padding:22px 18px;min-height:100vh;}
         else if('closeEditor' in d)closeEditor();
         else if(d.expand){let open=!expanded.has(d.expand);if(open)expanded.add(d.expand);else expanded.delete(d.expand);btn.setAttribute('aria-expanded',String(open));btn.textContent=open?'Less':'Details';btn.closest('article').querySelector('.details').hidden=!open;}
       });
-      complex.addEventListener('change',render);sort.addEventListener('change',render);render();checkCloud();
+      complex.addEventListener('change',render);sort.addEventListener('change',render);logisticsInput.addEventListener('change',()=>{if(sort.value==='logistics')render();});render();checkCloud();
 
     })();
   </script>
