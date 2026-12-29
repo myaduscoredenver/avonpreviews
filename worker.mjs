@@ -1,4 +1,4 @@
-const IDS=new Set(['r302','a203','p102','b110','d102','c307','c312','b5','a4','404','210','522']);
+const IDS=new Set(['r302','a203','p102','b110','d102','c307','c312','b5','a4','404','210','522','g302','c1']);
 const FIELDS=new Set(['rented','rent','str','buyer','agent','favorite']);
 const COOKIE='avon_tour_session';
 const TTL=30*24*60*60;
